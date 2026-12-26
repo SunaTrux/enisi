@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>えにし界隈</title>
-<meta name="claude:search" content="出会った人と、もらったもの・あげたものを残す個人用の手帳アプリ。パスコードで暗号化して端末の中だけに保存し、暗号化ファイルとして書き出してiCloud Driveなどに置ける。人にも贈りものにも写真を1枚付けられ、日付とタグで探せる。紅白の水引の結び目が目印。ホーム画面に置くと顔認証でも開ける。出会いメモ、贈答記録、人物メモ帳。">
+<meta name="claude:search" content="出会った人と、GIVE（あげたこと）・TAKE（もらったこと）を残す個人用の手帳アプリ。パスコードで暗号化して端末の中だけに保存し、暗号化ファイルとして書き出してiCloud Driveなどに置ける。写真を1枚ずつ付けられ、だいたいの時期、イベント、タグで探せる。紅白の水引の結び目が目印。ホーム画面に置くと顔認証でも開ける。出会いメモ、贈答記録、人物メモ帳。">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -16,7 +16,7 @@
 :root{color-scheme:light dark;--red:#c81e3a;--bg:light-dark(#fff,#1d0d13);--ink:light-dark(#2a0f18,#fdeef0);--sub:light-dark(#7a5560,#cda5af);--pale:light-dark(#fdecee,#34161f);--line:light-dark(#f0cfd5,#542833);--act:light-dark(#b3142f,#ff8a9c);--indigo:light-dark(#22418f,#a9c0ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html,body{height:100%}
+html,body{height:100%}html{background:var(--red)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Zen Old Mincho","Hiragino Mincho ProN",serif;font-weight:600;line-height:1.2;margin:0}
 p{margin:0}
@@ -56,6 +56,7 @@ label{display:block;font-size:14px;font-weight:500;color:var(--sub)}label input,
     <input type="text" autocomplete="username" value="えにし界隈" hidden>
     <label>パスコード<input id="pass1" type="password" autocomplete="current-password" required></label>
     <label id="pass2L">もう一度<input id="pass2" type="password" autocomplete="new-password"></label>
+    <button type="button" class="plain" id="eye" data-a="eye" style="justify-self:start;padding-inline:0">パスコードを表示</button>
     <p class="sub" id="lockNote">8文字以上。忘れると、だれにも開けません。</p>
     <p class="err" id="lockErr" role="alert"></p>
     <button class="main" id="lockGo">開く</button>
@@ -64,13 +65,14 @@ label{display:block;font-size:14px;font-weight:500;color:var(--sub)}label input,
 </section>
 
 <style>
-#app{min-height:100%;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-.top{background:var(--red);color:#fff;padding:max(14px,env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:10px}
+#app{min-height:100%;background:var(--bg);padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.top{position:sticky;top:0;z-index:2;background:var(--red);color:#fff;padding:max(14px,env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:10px}
+.alone .top{padding-top:calc(max(14px,env(safe-area-inset-top)) + 22px)}.alone dialog{max-height:calc(100dvh - env(safe-area-inset-top) - 56px)}
 .top svg{width:50px;height:44px;flex:none}.top h1{font-size:23px;flex:1;white-space:nowrap}
 .top button{background:#fff;color:#a5122c;font-weight:700}
 main{max-width:760px;margin:0 auto;padding:16px}
 nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:2}
-nav button{flex:1;max-width:180px;min-height:60px;background:none;border-radius:0;padding:4px;font-size:15px;color:var(--sub);border-top:4px solid transparent}
+nav button{white-space:nowrap;flex:1;max-width:180px;min-height:60px;background:none;border-radius:0;padding:4px;font-size:15px;color:var(--sub);border-top:4px solid transparent}
 nav button[aria-current=page]{color:var(--act);font-weight:700;border-color:var(--red)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px}.chips button{flex:none;border-radius:22px;padding:6px 14px;font-size:15px}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -102,6 +104,7 @@ dialog h2{font-size:26px;overflow-wrap:anywhere}
 .memo{white-space:pre-wrap;overflow-wrap:anywhere}
 .ev{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.ev button{flex:none;align-self:start;padding:8px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+.lab{font-size:14px;font-weight:500;color:var(--sub)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}select{width:100%;min-height:48px;margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px}.seg button{padding:8px 2px}.check{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:16px}.check input{width:24px;height:24px;min-height:0;margin:0;accent-color:var(--red)}.gt{font-size:22px;margin:22px 0 4px;letter-spacing:.02em}
 .foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
 .recall{max-width:440px;margin:0 auto;text-align:center;display:grid;gap:14px}.recall .pic{aspect-ratio:1;border-radius:14px;background:var(--pale);overflow:hidden;display:grid;place-items:center;padding:0;width:100%}
 .recall .pic img{width:100%;height:100%;object-fit:cover}.recall .pic svg{width:70%}
@@ -118,8 +121,8 @@ dialog h2{font-size:26px;overflow-wrap:anywhere}
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>crypto.randomUUID?crypto.randomUUID():[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const jd=s=>{const m=/^(\d+)-(\d+)-(\d+)$/.exec(s||'');return m?`${m[1]}年${+m[2]}月${+m[3]}日`:'日付なし'};
-const jm=s=>{const m=/^(\d+)-(\d+)/.exec(s||'');return m?`${m[1]}年${+m[2]}月`:'日付なし'};
+const jd=s=>{const m=/^(\d+)-(\d+)-(\d+)$/.exec(s||'');if(m)return`${m[1]}年${+m[2]}月${+m[3]}日`;const n=/^(\d+)(?:-(\d+))?$/.exec(s||'');return n?`${n[1]}年${n[2]?+n[2]+'月':''}ごろ`:'いつか不明'};
+const jm=s=>{const m=/^(\d+)-(\d+)/.exec(s||'');return m?`${m[1]}年${+m[2]}月`:/^\d+$/.test(s||'')?s+'年ごろ':'いつか不明'};
 
 /* 水引：奥行き順に短い線を重ねて、くぐり目を出す */
 {const p=t=>[Math.sin(t)+2*Math.sin(2*t),-(Math.cos(t)-2*Math.cos(2*t))],N=24,a=[];
@@ -142,7 +145,8 @@ const write=again(async(puts,dels=[],clear)=>{const d=await idb();return new Pro
 const ITER=600000,te=new TextEncoder(),td=new TextDecoder();
 const bitsOf=async(pw,salt,iter)=>crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},await crypto.subtle.importKey('raw',te.encode(pw.normalize('NFKC')),'PBKDF2',false,['deriveBits']),256);
 const aes=b=>crypto.subtle.importKey('raw',b,'AES-GCM',false,['encrypt','decrypt']);
-const derive=async(pw,salt,iter)=>aes(await bitsOf(pw,salt,iter));
+const rawOf=new WeakMap(),keyOf=async b=>{const k=await aes(b);rawOf.set(k,b);return k};
+const derive=async(pw,salt,iter)=>keyOf(await bitsOf(pw,salt,iter));
 const enc=async(k,name,buf)=>{const iv=crypto.getRandomValues(new Uint8Array(12));return{iv,ct:await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(name)},k,buf)}};
 const dec=(k,name,r)=>crypto.subtle.decrypt({name:'AES-GCM',iv:r.iv,additionalData:te.encode(name)},k,r.ct);
 const encJ=(k,n,o)=>enc(k,n,te.encode(JSON.stringify(o))),decJ=async(k,n,r)=>JSON.parse(td.decode(await dec(k,n,r)));
@@ -153,8 +157,8 @@ const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const packR=r=>[b64(r.iv),b64(r.ct)],openR=a=>({iv:u8(a[0]),ct:u8(a[1]).buffer});
 
 /* 状態 */
-let key=null,meta=null,people=[],tab='people',st='active',tagF='',q='',gf='',card=null,shown=false,urls=new Map(),pend=null;
-const TABS=[['people','人'],['gifts','贈りもの'],['recall','思い出す'],['keep','保存']],STS=[['active','いま'],['hold','保留'],['archive','アーカイブ']],KIND={met:'会った',got:'もらった',gave:'あげた'};
+let key=null,meta=null,people=[],tab='people',st='active',tagF='',q='',gf='',grp='month',card=null,shown=false,urls=new Map(),pend=null;
+const TABS=[['people','人'],['gifts','GIVE/TAKE'],['recall','思い出す'],['keep','保存']],STS=[['active','いま'],['hold','保留'],['archive','アーカイブ']],KIND={gave:'GIVE',got:'TAKE',met:'会った'},KSUB={gave:'あげた・してあげた',got:'もらった・してもらった',met:''};
 const T=$('toast');let tt;const toast=(s,ms=2600)=>{(D.open?D:document.body).append(T);T.textContent=s;T.hidden=false;clearTimeout(tt);tt=setTimeout(()=>T.hidden=true,ms)};
 const fail=(e,at)=>{console.error(e);const m=e?.name==='QuotaExceededError'?'ブラウザが使える保存容量の上限に達しました。':'うまくいきませんでした。もう一度試してください。';toast(`${m}（${at||'?'}: ${e?.name||'Error'} ${String(e?.message||'').slice(0,90)}）`,15000);if(!$('lock').hidden)$('lockErr').textContent=T.textContent};
 const touch=()=>{meta.dirty=true;return['meta',meta]};
@@ -168,23 +172,33 @@ const pic=(id,name)=>`<span class="ph">${id?`<img data-ph="${esc(id)}" alt="">`:
 const photoField=(id,label)=>{pend={id:id||null,blob:null,gone:false};return`<div class="photo">${id?pic(id):'<span class="ph" style="font-size:14px">なし</span>'}<div class="row"><button type="button" data-a="pick">${label}</button><button type="button" class="plain" data-a="nopic" ${id?'':'hidden'}>外す</button></div><input type="file" id="photoIn" accept="image/*" hidden></div>`};
 const commitPhoto=async()=>{const puts=[],dels=[];let id=pend.id;if(pend.blob){if(id)dels.push('i:'+id);id=uid();puts.push(['i:'+id,await enc(key,'i:'+id,await pend.blob.arrayBuffer())])}else if(pend.gone&&id){dels.push('i:'+id);id=null}return[id,puts,dels]};
 
+/* いつ：日まで／だいたい／わからない */
+const place=p=>p.place?p.place+(p.maybe?'（たぶん）':''):p.maybe?'（たぶん）':'';
+const whenField=(d,label)=>{const mode=/^\d+-\d+-\d+$/.test(d)?'day':d?'about':'none',[y,m]=mode==='none'?['','']:d.split('-');
+ return`<div class="when form" style="gap:8px"><span class="lab">${label}</span><div class="seg" data-g="when">${[['day','日がわかる'],['about','だいたい'],['none','わからない']].map(([k,n])=>`<button type="button" data-a="when" data-v="${k}" aria-pressed="${k===mode}">${n}</button>`).join('')}</div><input id="wDay" type="date" aria-label="日付" value="${mode==='day'?esc(d):today()}" ${mode==='day'?'':'hidden'}><div id="wAbout" class="two" ${mode==='about'?'':'hidden'}><label>年<input id="wY" type="number" inputmode="numeric" min="1900" max="2100" value="${esc(y||today().slice(0,4))}"></label><label>月<select id="wM"><option value="">わからない</option>${Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0')).map(v=>`<option value="${v}" ${v===m&&mode==='about'?'selected':''}>${+v}月ごろ</option>`).join('')}</select></label></div></div>`};
+const whenMode=v=>{D.querySelectorAll('[data-g=when] button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));$('wDay').hidden=v!=='day';$('wAbout').hidden=v!=='about'};
+const whenSet=d=>{const full=/^\d+-\d+-\d+$/.test(d);whenMode(full?'day':d?'about':'none');if(full)$('wDay').value=d;else if(d){const[y,m]=d.split('-');$('wY').value=y;$('wM').value=m||''}};
+const whenGet=()=>{const v=D.querySelector('[data-g=when] [aria-pressed=true]').dataset.v;if(v==='day')return $('wDay').value;if(v==='none')return'';const y=$('wY').value.trim();return/^\d{4}$/.test(y)?y+($('wM').value?'-'+$('wM').value:''):''};
+const eventsOf=()=>{const m=new Map();[...people].sort(byDate).forEach(p=>{if(p.place&&(!m.has(p.place)||!m.get(p.place)))m.set(p.place,p.date)});return m};
+
 /* 画面 */
 const tagsOf=()=>[...new Set(people.flatMap(p=>p.tags))].sort((a,b)=>a.localeCompare(b,'ja'));
 const byDate=(a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0);
 const groups=(list,row)=>{let m=null;return list.map(x=>{const n=jm(x.date);const h=n!==m?`<h2 class="mon">${n}</h2>`:'';m=n;return h+row(x)}).join('')};
-const personRow=p=>`<button class="card" data-a="open" data-id="${p.id}">${pic(p.photo,p.name)}<span class="grow"><b>${esc(p.name)}</b><span class="sub clip">${esc([jd(p.date),p.place].filter(Boolean).join('　'))}</span>${p.tags.length?`<span class="tag clip">${p.tags.map(t=>'#'+esc(t)).join(' ')}</span>`:''}</span></button>`;
-const listHtml=()=>{const w=q.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean),hit=p=>{const s=[p.name,p.place,p.memo,...p.tags,p.date,jd(p.date),...p.events.flatMap(e=>[e.text,e.date,jd(e.date)])].join(' ').normalize('NFKC').toLowerCase();return w.every(x=>s.includes(x))};
+const personRow=p=>`<button class="card" data-a="open" data-id="${p.id}">${pic(p.photo,p.name)}<span class="grow"><b>${esc(p.name)}</b><span class="sub clip">${esc([jd(p.date),place(p)].filter(Boolean).join('　'))}</span>${p.tags.length?`<span class="tag clip">${p.tags.map(t=>'#'+esc(t)).join(' ')}</span>`:''}</span></button>`;
+const listHtml=()=>{const w=q.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean),hit=p=>{const s=[p.name,p.place,p.maybe?'たぶん':'',p.memo,...p.tags,p.date,jd(p.date),...p.events.flatMap(e=>[e.text,KIND[e.kind],e.date,jd(e.date)])].join(' ').normalize('NFKC').toLowerCase();return w.every(x=>s.includes(x))};
  const l=people.filter(p=>p.status===st&&(!tagF||p.tags.includes(tagF))&&hit(p)).sort(byDate);
+ if(l.length&&grp==='event'){const m=new Map();l.forEach(p=>{const k=p.place||'';m.has(k)?m.get(k).push(p):m.set(k,[p])});return[...m].sort((a,b)=>!a[0]-!b[0]).map(([k,x])=>`<h2 class="mon">${esc(k||'イベント・場所なし')}</h2>${x.map(personRow).join('')}`).join('')}
  return l.length?groups(l,personRow):`<p class="sub" style="padding:28px 0;text-align:center">${q||tagF?'見つかりませんでした。':st==='hold'?'保留にした人はいません。':st==='archive'?'アーカイブした人はいません。':'いまの人はいません。'}</p>`};
 const gifts=()=>people.flatMap(p=>p.events.filter(e=>e.kind!=='met').map(e=>({...e,p}))).filter(g=>!gf||g.kind===gf).sort(byDate);
 const V={
 people(){if(!people.length)return`<div class="empty">${knot()}<h2>最初のご縁を残す</h2><p>名前と日付だけでも大丈夫です。</p><button class="main" data-a="new">人を残す</button><button class="plain" data-a="sample">見本を入れて試す</button></div>`;
  const t=tagsOf();if(tagF&&!t.includes(tagF))tagF='';
- return`<input id="q" type="search" aria-label="探す" placeholder="名前、場所、日付、もので探す" value="${esc(q)}"><div class="chips">${STS.map(([k,n])=>`<button data-a="st" data-v="${k}" aria-pressed="${st===k}">${n} ${people.filter(p=>p.status===k).length}</button>`).join('')}</div>${t.length?`<div class="chips">${t.map(x=>`<button data-a="tag" data-v="${esc(x)}" aria-pressed="${tagF===x}">#${esc(x)}</button>`).join('')}</div>`:''}<div id="list">${listHtml()}</div>`},
-gifts(){const l=gifts();return`<div class="chips">${[['','すべて'],['got','もらった'],['gave','あげた']].map(([k,n])=>`<button data-a="gf" data-v="${k}" aria-pressed="${gf===k}">${n}</button>`).join('')}</div>${l.length?groups(l,g=>`<button class="card" data-a="open" data-id="${g.p.id}">${pic(g.photo,g.text)}<span class="grow"><span class="kind ${g.kind}">${KIND[g.kind]}</span><b>${esc(g.text)}</b><span class="sub clip">${esc(g.p.name)}　${jd(g.date)}</span></span></button>`):`<div class="empty"><h2>贈りものはまだありません</h2><p>人を開いて「できごとを足す」から、もらったもの・あげたものを写真つきで残せます。</p></div>`}`},
+ return`<input id="q" type="search" aria-label="探す" placeholder="名前、イベント、時期で探す" value="${esc(q)}"><div class="chips">${STS.map(([k,n])=>`<button data-a="st" data-v="${k}" aria-pressed="${st===k}">${n} ${people.filter(p=>p.status===k).length}</button>`).join('')}</div>${t.length?`<div class="chips">${t.map(x=>`<button data-a="tag" data-v="${esc(x)}" aria-pressed="${tagF===x}">#${esc(x)}</button>`).join('')}</div>`:''}<div class="chips">${[["month","時期ごと"],["event","イベントごと"]].map(([k,n])=>`<button data-a="grp" data-v="${k}" aria-pressed="${grp===k}">${n}</button>`).join("")}</div><div id="list">${listHtml()}</div>`},
+gifts(){const l=gifts();return`<div class="chips">${[['','両方'],['gave','GIVE'],['got','TAKE']].map(([k,n])=>`<button data-a="gf" data-v="${k}" aria-pressed="${gf===k}">${n}</button>`).join('')}</div>${l.length?['gave','got'].map(k=>[k,l.filter(g=>g.kind===k)]).filter(([k,x])=>!gf||gf===k).map(([k,x])=>`<h2 class="gt ${k}">${KIND[k]} ${x.length}</h2><p class="sub">${KSUB[k]}</p>${x.map(g=>`<button class="card" data-a="open" data-id="${g.p.id}">${pic(g.photo,g.text)}<span class="grow"><b>${esc(g.text)}</b><span class="sub clip">${esc(g.p.name)}　${jd(g.date)}</span></span></button>`).join('')||'<p class="sub" style="padding:14px 0">まだありません。</p>'}`).join(''):`<div class="empty"><h2>GIVEもTAKEもまだありません</h2><p>人を開いて「できごとを足す」から、あげたこと（GIVE）、もらったこと（TAKE）を写真つきで残せます。ものでなくても大丈夫です。</p></div>`}`},
 recall(){const l=people.filter(p=>p.status!=='archive');if(!l.length)return`<div class="empty">${knot()}<h2>思い出す人はいません</h2><p>「いま」か「保留」の人から1人ずつ出てきます。</p></div>`;
  if(!l.includes(card)){card=l[Math.random()*l.length|0];shown=false}const p=card,ph=p.photo||p.events.find(e=>e.photo)?.photo;
- return`<div class="recall"><div class="pic">${ph?`<img data-ph="${ph}" alt="">`:knot()}</div><p>${jd(p.date)}${p.tags.length?`<br><span class="tag">${p.tags.map(t=>'#'+esc(t)).join(' ')}</span>`:''}</p>${shown?`<h2>${esc(p.name)}</h2><p class="memo">${esc([p.place,p.memo].filter(Boolean).join('\n'))}</p><div class="three"><button data-a="set" data-v="archive">アーカイブ</button><button data-a="set" data-v="hold">保留</button><button data-a="del" data-id="${p.id}">縁を手放す</button></div><button class="plain" data-a="open" data-id="${p.id}">くわしく見る</button>`:`<h2>覚えていますか</h2><button class="main" data-a="show">答えを見る</button>`}${l.length>1?'<button class="plain" data-a="next">次の人</button>':''}</div>`},
+ return`<div class="recall"><div class="pic">${ph?`<img data-ph="${ph}" alt="">`:knot()}</div><p>${esc([jd(p.date),place(p)].filter(Boolean).join('　'))}${p.tags.length?`<br><span class="tag">${p.tags.map(t=>'#'+esc(t)).join(' ')}</span>`:''}</p>${shown?`<h2>${esc(p.name)}</h2><p class="memo">${esc(p.memo)}</p><div class="three"><button data-a="set" data-v="archive">アーカイブ</button><button data-a="set" data-v="hold">保留</button><button data-a="del" data-id="${p.id}">縁を手放す</button></div><button class="plain" data-a="open" data-id="${p.id}">くわしく見る</button>`:`<h2>覚えていますか</h2><button class="main" data-a="show">答えを見る</button>`}${l.length>1?'<button class="plain" data-a="next">次の人</button>':''}</div>`},
 keep(){return`<div class="box"><h2>iCloudに保存</h2><p>全員の記録と写真を、暗号化した1つのファイルにします。開くにはパスコードが必要です。</p><p class="${meta.dirty&&people.length?'err':'sub'}">${meta.saved?'前回　'+new Date(meta.saved).toLocaleString('ja-JP',{dateStyle:'medium',timeStyle:'short'}):'まだ保存していません'}${meta.saved&&meta.dirty?'（そのあと変更あり）':''}</p><button class="main" data-a="backup">iCloudに保存する</button></div>
 <div class="box"><h2>ファイルから戻す</h2><p>いまの記録に合わせます。同じ人は新しいほうを残します。消した人がファイルに入っていれば戻ります。</p><button data-a="restore">ファイルを選ぶ</button></div>
 ${faceBox()}<div class="box"><h2>パスコード</h2><p>変える前に保存したファイルは、前のパスコードで開きます。</p><div class="row"><button data-a="repass">パスコードを変える</button><button data-a="lock">いま閉じる</button></div></div>
@@ -196,19 +210,19 @@ const render=()=>{$('nav').innerHTML=TABS.map(([k,n])=>`<button data-a="tab" dat
 const D=$('dlg');let onSubmit=null,editing=false;
 const dialog=(title,html,submit,edit)=>{D.innerHTML=`<div class="head"><h2>${title}</h2><button data-a="close">閉じる</button></div>${html}`;onSubmit=submit||null;editing=!!edit;if(!D.open)D.showModal();D.scrollTop=0;hydrate(D)};
 const find=id=>people.find(p=>p.id===id);
-const detail=p=>dialog(esc(p.name),`${p.photo?`<img class="big" data-ph="${p.photo}" alt="${esc(p.name)}の写真">`:''}<p>${esc([jd(p.date),p.place].filter(Boolean).join('　'))}</p>${p.tags.length?`<p class="tag">${p.tags.map(t=>'#'+esc(t)).join(' ')}</p>`:''}<p class="memo" style="margin:10px 0 16px">${esc(p.memo)}</p>
+const detail=p=>dialog(esc(p.name),`${p.photo?`<img class="big" data-ph="${p.photo}" alt="${esc(p.name)}の写真">`:''}<p>${esc([jd(p.date),place(p)].filter(Boolean).join('　'))}</p>${p.tags.length?`<p class="tag">${p.tags.map(t=>'#'+esc(t)).join(' ')}</p>`:''}<p class="memo" style="margin:10px 0 16px">${esc(p.memo)}</p>
 <div class="row" style="margin-bottom:16px"><button class="main" data-a="ev" data-id="${p.id}">できごとを足す</button><button data-a="edit" data-id="${p.id}">編集</button></div>
-${[...p.events].sort(byDate).map(e=>`<div class="ev">${e.photo?`<button data-a="zoom" data-id="${p.id}" data-v="${e.photo}" aria-label="写真を大きく見る" style="padding:0;background:none">${pic(e.photo)}</button>`:''}<div class="grow"><span class="kind ${e.kind}">${KIND[e.kind]}</span> <span class="sub">${jd(e.date)}</span><p class="memo">${esc(e.text)}</p></div><button class="plain" data-a="ev" data-id="${p.id}" data-v="${e.id}">直す</button></div>`).join('')}
+${Object.keys(KIND).map(k=>[k,p.events.filter(e=>e.kind===k).sort(byDate)]).filter(a=>a[1].length).map(([k,x])=>`<h3 class="gt ${k}">${KIND[k]}</h3>${x.map(e=>`<div class="ev">${e.photo?`<button data-a="zoom" data-id="${p.id}" data-v="${e.photo}" aria-label="写真を大きく見る" style="padding:0;background:none">${pic(e.photo)}</button>`:''}<div class="grow"><span class="sub">${jd(e.date)}</span><p class="memo">${esc(e.text)}</p></div><button class="plain" data-a="ev" data-id="${p.id}" data-v="${e.id}">直す</button></div>`).join('')}`).join('')}
 <div class="foot row">${STS.filter(s=>s[0]!==p.status).map(([k,n])=>`<button data-a="move" data-id="${p.id}" data-v="${k}">${k==='active'?'「いま」に戻す':n+'する'.replace('する',k==='hold'?'にする':'する')}</button>`).join('')}<button class="plain" data-a="del" data-id="${p.id}">縁を手放す</button></div>`);
-const personForm=p=>{const n=!p;p=p||{id:uid(),name:'',date:today(),place:'',memo:'',tags:[],events:[],status:'active',photo:null,created:Date.now()};const t=tagsOf();
- dialog(n?'人を残す':'編集',`<form class="form">${photoField(p.photo,'写真を選ぶ')}<label>名前・呼び名<input id="fName" required maxlength="80" value="${esc(p.name)}" placeholder="わからなければ「青い帽子の人」でも"></label><label>出会った日<input id="fDate" type="date" value="${esc(p.date)}"></label><label>場所・きっかけ<input id="fPlace" maxlength="120" value="${esc(p.place)}"></label><label>タグ（空白で区切る）<input id="fTags" value="${esc(p.tags.join(' '))}" placeholder="ライブ 旅先"></label>${t.length?`<div class="chips" style="padding-top:0">${t.map(x=>`<button type="button" data-a="addtag" data-v="${esc(x)}">#${esc(x)}</button>`).join('')}</div>`:''}<label>メモ<textarea id="fMemo">${esc(p.memo)}</textarea></label><button class="main">残す</button></form>`,async()=>{
+const personForm=p=>{const n=!p;p=p||{id:uid(),name:'',date:today(),place:'',memo:'',tags:[],events:[],status:'active',photo:null,created:Date.now()};const t=tagsOf(),evs=eventsOf();
+ dialog(n?'人を残す':'編集',`<form class="form">${photoField(p.photo,'写真を選ぶ')}<label>呼びかた・名前<input id="fName" required maxlength="80" value="${esc(p.name)}" placeholder="わからなければ「青い帽子の人」でも"></label>${whenField(p.date,"出会った日")}<label>イベント・場所<input id="fPlace" maxlength="120" value="${esc(p.place)}" placeholder="春の野外ライブ"></label>${evs.size?`<div class="chips" style="padding-top:0">${[...evs].slice(0,20).map(([x,d])=>`<button type="button" data-a="pickev" data-v="${esc(x)}" data-d="${esc(d)}">${esc(x)}</button>`).join('')}</div>`:''}<label class="check"><input id="fMaybe" type="checkbox" ${p.maybe?'checked':''}>たぶん（はっきり覚えていない）</label><label>タグ（空白で区切る）<input id="fTags" value="${esc(p.tags.join(' '))}" placeholder="ライブ 旅先"></label>${t.length?`<div class="chips" style="padding-top:0">${t.map(x=>`<button type="button" data-a="addtag" data-v="${esc(x)}">#${esc(x)}</button>`).join('')}</div>`:''}<label>メモ<textarea id="fMemo">${esc(p.memo)}</textarea></label><button class="main">残す</button></form>`,async()=>{
   const name=$('fName').value.trim();if(!name)return $('fName').focus();
-  const[id,puts,dels]=await commitPhoto(),x={...p,name,date:$('fDate').value,place:$('fPlace').value.trim(),memo:$('fMemo').value.trim(),tags:[...new Set($('fTags').value.split(/[\s,、，#＃]+/).filter(Boolean))],photo:id};
+  const[id,puts,dels]=await commitPhoto(),x={...p,name,date:whenGet(),place:$('fPlace').value.trim(),maybe:$('fMaybe').checked,memo:$('fMemo').value.trim(),tags:[...new Set($('fTags').value.split(/[\s,、，#＃]+/).filter(Boolean))],photo:id};
   await savePerson(x,puts,dels);if(n)people.push(x);else people[people.findIndex(o=>o.id===x.id)]=x;if(n){tab='people';st='active';q='';tagF=''}render();detail(x);toast('残しました')},true)};
-const eventForm=(p,e)=>{const n=!e;e=e||{id:uid(),kind:'got',date:today(),text:'',photo:null,created:Date.now()};let kind=e.kind;
- dialog(n?'できごとを足す':'できごとを直す',`<form class="form"><div class="seg">${Object.entries(KIND).map(([k,v])=>`<button type="button" data-a="kind" data-v="${k}" aria-pressed="${k===kind}">${v}</button>`).join('')}</div><label>なにを・どうした<input id="eText" required maxlength="200" value="${esc(e.text)}"></label><label>日付<input id="eDate" type="date" value="${esc(e.date)}"></label>${photoField(e.photo,'写真を選ぶ')}<button class="main">残す</button>${n?'':`<button type="button" class="plain" data-a="evdel" data-id="${p.id}" data-v="${e.id}">このできごとを消す</button>`}</form>`,async()=>{
+const eventForm=(p,e)=>{const n=!e;e=e||{id:uid(),kind:'gave',date:today(),text:'',photo:null,created:Date.now()};let kind=e.kind;
+ dialog(n?'できごとを足す':'できごとを直す',`<form class="form"><div class="seg" data-g="kind">${Object.entries(KIND).map(([k,v])=>`<button type="button" data-a="kind" data-v="${k}" aria-pressed="${k===kind}">${v}</button>`).join('')}</div><label>なにを・どうした<input id="eText" placeholder="もの、紹介、手伝いなど" required maxlength="200" value="${esc(e.text)}"></label>${whenField(e.date,"いつ")}${photoField(e.photo,'写真を選ぶ')}<button class="main">残す</button>${n?'':`<button type="button" class="plain" data-a="evdel" data-id="${p.id}" data-v="${e.id}">このできごとを消す</button>`}</form>`,async()=>{
   const text=$('eText').value.trim();if(!text)return $('eText').focus();
-  const k=D.querySelector('.seg [aria-pressed=true]').dataset.v,[id,puts,dels]=await commitPhoto(),y={...e,kind:k,text,date:$('eDate').value,photo:id},x={...p,events:n?[...p.events,y]:p.events.map(o=>o.id===e.id?y:o)};
+  const k=D.querySelector('[data-g=kind] [aria-pressed=true]').dataset.v,[id,puts,dels]=await commitPhoto(),y={...e,kind:k,text,date:whenGet(),photo:id},x={...p,events:n?[...p.events,y]:p.events.map(o=>o.id===e.id?y:o)};
   await replace(x,puts,dels);detail(x);toast('残しました')},true)};
 const replace=async(x,puts,dels)=>{await savePerson(x,puts,dels);people[people.findIndex(o=>o.id===x.id)]=x;if(card?.id===x.id)card=x;render()};
 const move=async(p,v)=>{const x={...p,status:v};await replace(x);return x};
@@ -244,11 +258,12 @@ const repass=()=>dialog('パスコードを変える',`<form class="form"><label
  m.saved=meta.saved;m.dirty=true;await write([...puts,['meta',m]],['face']);const had=face;face=null;key=k;meta=m;D.close();render();toast(had?'パスコードを変えました。顔認証はもう一度入れてください':'パスコードを変えました',4000)},true);
 
 /* 顔認証：パスキー(WebAuthn)のPRFで作った鍵で、記録の鍵を包んでおく。顔の情報はアプリには渡らない */
-const VER='0.1.0',framed=window.top!==window,alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const VER='0.2.0',framed=window.top!==window,alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(alone)document.documentElement.classList.add('alone');
 let face=null,faceOk=false,half=null;
 const prfAsk=async(cred,salt)=>{const c=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:cred,transports:['internal']}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:salt}}}}});return c?.getClientExtensionResults().prf?.results?.first};
-const faceOn=()=>{half=null;dialog('顔認証を使う',`<form class="form"><p>次から、顔認証でもパスコードでも開けます。</p><p class="sub">端末の設定によっては指紋になります。顔を読み取れないときは、端末のパスコードでも開けます。端末のパスコードを知っている人には開けることになります。</p><label>えにし界隈のパスコード<input id="aPass" type="password" autocomplete="current-password" required></label><p class="err" id="aErr" role="alert"></p><button class="main">顔認証を登録する</button></form>`,async()=>{const err=t=>$('aErr').textContent=t;err('');
- const bits=await bitsOf($('aPass').value,meta.salt,meta.iter);try{await dec(await aes(bits),'check',meta.check)}catch{return err('パスコードが違います。')}
+const faceOn=()=>{half=null;dialog('顔認証を使う',`<form class="form"><p>次から、顔認証でもパスコードでも開けます。</p><p class="sub">端末の設定によっては指紋になります。顔を読み取れないときは、端末のパスコードでも開けます。端末のパスコードを知っている人には開けることになります。</p><p class="err" id="aErr" role="alert"></p><button class="main">顔認証を登録する</button></form>`,async()=>{const err=t=>$('aErr').textContent=t;err('');
+ const bits=rawOf.get(key);
  let out;try{
   if(!half){const salt=crypto.getRandomValues(new Uint8Array(32)),c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'えにし界隈'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'えにし界隈',displayName:'えにし界隈'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000,extensions:{prf:{eval:{first:salt}}}}}),x=c.getClientExtensionResults().prf;
    if(!x?.enabled&&!x?.results)return err('この端末では使えませんでした。iPhoneはiOS 18以降が必要です。');half={cred:c.rawId,salt};out=x.results?.first}
@@ -257,13 +272,13 @@ const faceOn=()=>{half=null;dialog('顔認証を使う',`<form class="form"><p>�
  if(!out)return err('この端末では使えませんでした。');
  const f={...half,box:await enc(await aes(out),'face',bits)};await write([['face',f]]);face=f;D.close();render();toast('顔認証を入れました')},true)};
 const faceOff=async()=>{await write([],['face']);face=null;render();toast('顔認証をやめました')};
-$('faceGo').onclick=()=>run(async()=>{const err=t=>$('lockErr').textContent=t;err('');let k;try{const o=await prfAsk(face.cred,face.salt);k=await aes(await dec(await aes(o),'face',face.box));await dec(k,'check',meta.check)}catch(e){console.error(e);return err('顔認証で開けませんでした。もう一度試すか、パスコードで開いてください。')}enter(k,await loadPeople(k,await all()))},'face');
+$('faceGo').onclick=()=>run(async()=>{const err=t=>$('lockErr').textContent=t;err('');let k;try{const o=await prfAsk(face.cred,face.salt);k=await keyOf(await dec(await aes(o),'face',face.box));await dec(k,'check',meta.check)}catch(e){console.error(e);return err('顔認証で開けませんでした。もう一度試すか、パスコードで開いてください。')}enter(k,await loadPeople(k,await all()))},'face');
 const faceBox=()=>`<div class="box"><h2>顔認証</h2>${face?'<p>顔認証でもパスコードでも開けます。</p><button data-a="faceOff">顔認証をやめる</button>':faceOk?'<p>パスコードを入れる代わりに、顔認証で開けるようにします。</p><button data-a="faceOn">顔認証を使う</button>':`<p class="sub">${framed?'この画面では使えません。ホーム画面アプリにすると使えます。':'この端末やブラウザでは使えません。'}</p>`}</div>`;
 
 /* 見本 */
 const sample=async()=>{const y=new Date(),d=n=>{const x=new Date(y.getFullYear(),y.getMonth(),y.getDate()-n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
- const L=[['喫茶店のマスター',34,'駅裏の喫茶店','ジャズのレコードを集めている。深煎りが得意。',['見本','お店'],[['got',34,'自家焙煎の豆'],['gave',12,'旅先のクッキー']]],['青い帽子の人',210,'川沿いの野外フェス','雨の中で傘を貸してくれた。北海道から来たそう。',['見本','ライブ'],[['met',210,'傘を貸してくれた']]],['となりの席の先輩',400,'前の職場','送別会で手紙をくれた。',['見本','仕事'],[['got',400,'万年筆と手紙']]]];
- for(const[name,n,place,memo,tags,ev]of L){const p={id:uid(),name,date:d(n),place,memo,tags,status:'active',photo:null,created:Date.now(),events:ev.map(([kind,m,text])=>({id:uid(),kind,date:d(m),text,photo:null,created:Date.now()}))};await savePerson(p);people.push(p)}render()};
+ const L=[['喫茶店のマスター',34,'駅裏の喫茶店','ジャズのレコードを集めている。深煎りが得意。',['見本','お店'],[['got',34,'自家焙煎の豆'],['gave',12,'旅先のクッキー']]],['青い帽子の人',210,'川沿いの野外フェス','雨の中で傘を貸してくれた。北海道から来たそう。',['見本','ライブ'],[['met',210,'傘を貸してくれた']]],['となりの席の先輩',400,'職場の送別会','送別会で手紙をくれた。',['見本','仕事'],[['got',400,'万年筆と手紙']]]];
+ for(const[name,n,place,memo,tags,ev]of L){const p={id:uid(),name,date:n===400?String(y.getFullYear()-2):d(n),maybe:n===400,place,memo,tags,status:'active',photo:null,created:Date.now(),events:ev.map(([kind,m,text])=>({id:uid(),kind,date:m===400?String(y.getFullYear()-2):d(m),text,photo:null,created:Date.now()}))};await savePerson(p);people.push(p)}render()};
 
 /* 操作 */
 const A={tab:b=>{tab=b.dataset.v;if(tab==='recall'){card=null}render();scrollTo(0,0)},st:b=>{st=b.dataset.v;render()},tag:b=>{tagF=tagF===b.dataset.v?'':b.dataset.v;render()},gf:b=>{gf=b.dataset.v;render()},
@@ -276,7 +291,8 @@ set:async b=>{const c=card;await move(c,b.dataset.v);nextCard(c.id);toast(b.data
 show:()=>{shown=true;render()},next:()=>nextCard(card.id),
 del:b=>askDelete(find(b.dataset.id)),delgo:async b=>{const p=find(b.dataset.id);await write([touch()],['p:'+p.id,...[p.photo,...p.events.map(e=>e.photo)].filter(Boolean).map(i=>'i:'+i)]);people=people.filter(x=>x!==p);D.close();render();toast('手放しました')},
 close:()=>D.close(),pick:()=>$('photoIn').click(),nopic:b=>{pend.blob=null;pend.gone=true;D.querySelector('.photo .ph').textContent='なし';b.hidden=true},
-kind:b=>D.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b)),
+when:b=>whenMode(b.dataset.v),pickev:b=>{$('fPlace').value=b.dataset.v;if(b.dataset.d)whenSet(b.dataset.d)},grp:b=>{grp=b.dataset.v;render()},eye:()=>{const f=$('pass1'),v=f.type==='password'?'text':'password';f.type=$('pass2').type=v;$('eye').textContent=v==='text'?'パスコードを隠す':'パスコードを表示'},
+kind:b=>D.querySelectorAll('[data-g=kind] button').forEach(x=>x.setAttribute('aria-pressed',x===b)),
 addtag:b=>{const f=$('fTags'),l=f.value.split(/\s+/).filter(Boolean);if(!l.includes(b.dataset.v))f.value=[...l,b.dataset.v].join(' ')},
 faceOn,faceOff,backup,bsave,restore:pickRestore,repass,lock:()=>lock()};
 const nextCard=id=>{const l=people.filter(p=>p.status!=='archive'),o=l.filter(p=>p.id!==id);card=(o.length?o:l)[Math.random()*(o.length||l.length)|0]||null;shown=false;render()};
@@ -290,7 +306,7 @@ D.addEventListener('change',e=>{if(e.target.id!=='photoIn'||!e.target.files[0])r
 $('view').addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('list').innerHTML=listHtml();hydrate($('list'))}});
 
 /* 鍵 */
-const lockView=()=>{const first=!meta;$('app').hidden=true;$('lock').hidden=false;$('lockLead').textContent=first?(ios&&!alone&&!framed?'使い始める前に、共有ボタンから「ホーム画面に追加」して、そちらで開いてください。Safariとは記録が別になります。':'出会いと贈りものを、鍵をかけて残す。'):'';$('faceGo').hidden=first||!face;$('pass2L').hidden=$('lockNote').hidden=$('lockRestore').hidden=!first;$('pass1').autocomplete=first?'new-password':'current-password';$('lockGo').textContent=first?'はじめる':'開く';$('lockErr').textContent='';$('pass1').value=$('pass2').value=''};
+const lockView=()=>{const first=!meta;$('app').hidden=true;$('lock').hidden=false;$('lockLead').textContent=first?(ios&&!alone&&!framed?'使い始める前に、共有ボタンから「ホーム画面に追加」して、そちらで開いてください。Safariとは記録が別になります。':'出会いと贈りものを、鍵をかけて残す。'):'';$('faceGo').hidden=first||!face;$('pass2L').hidden=$('lockNote').hidden=$('lockRestore').hidden=!first;$('pass1').autocomplete=first?'new-password':'current-password';$('lockGo').textContent=first?'はじめる':'開く';$('lockErr').textContent='';$('pass1').value=$('pass2').value='';$('pass1').type=$('pass2').type='password';$('eye').textContent='パスコードを表示'};
 const lock=()=>{key=null;people=[];card=null;q='';tagF='';urls.forEach(u=>URL.revokeObjectURL(u));urls.clear();if(D.open)D.close();$('view').innerHTML='';lockView()};
 const enter=(k,l)=>{key=k;people=l;tab='people';st='active';$('lock').hidden=true;$('app').hidden=false;$('pass1').value=$('pass2').value='';render();scrollTo(0,0);try{navigator.storage?.persist?.()?.catch?.(()=>{})}catch{}};
 $('lockRestore').onclick=pickRestore;
