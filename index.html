@@ -87,7 +87,7 @@ nav button[aria-current=page]{color:var(--act);font-weight:700;border-color:var(
 .kind{font-size:14px;font-weight:700}.got{color:var(--act)}.gave{color:var(--indigo)}
 </style>
 <div id="app" hidden>
-  <header class="top"><svg class="knot" viewBox="-3.3 -2.7 6.6 6.2" aria-hidden="true"></svg><h1>えにし界隈</h1><button id="addBtn">人を残す</button></header>
+  <header class="top"><svg class="knot" viewBox="-3.3 -2.7 6.6 6.2" aria-hidden="true"></svg><h1>えにし界隈</h1><button id="addBtn">+追加</button></header>
   <main id="view"></main>
   <nav id="nav" aria-label="画面"></nav>
 </div>
@@ -105,6 +105,7 @@ dialog h2{font-size:26px;overflow-wrap:anywhere}
 .ev{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.ev button{flex:none;align-self:start;padding:8px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .lab{font-size:14px;font-weight:500;color:var(--sub)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}select{width:100%;min-height:48px;margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px}.seg button{padding:8px 2px}.check{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:16px}.check input{width:24px;height:24px;min-height:0;margin:0;accent-color:var(--red)}.gt{font-size:22px;margin:22px 0 4px;letter-spacing:.02em}
+.plan{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}.plan button{padding:8px;flex:none}.plan [role=checkbox]{background:none;width:44px;display:grid;place-items:center;padding:0}.plan i{width:24px;height:24px;border:2px solid var(--sub);border-radius:6px;display:block}.done i{background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 4px var(--bg)}.done p{text-decoration:line-through;color:var(--sub)}.padd{display:flex;gap:8px;margin-top:8px}.padd button{flex:none}
 .foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
 .recall{max-width:440px;margin:0 auto;text-align:center;display:grid;gap:14px}.recall .pic{aspect-ratio:1;border-radius:14px;background:var(--pale);overflow:hidden;display:grid;place-items:center;padding:0;width:100%}
 .recall .pic img{width:100%;height:100%;object-fit:cover}.recall .pic svg{width:70%}
@@ -157,8 +158,8 @@ const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const packR=r=>[b64(r.iv),b64(r.ct)],openR=a=>({iv:u8(a[0]),ct:u8(a[1]).buffer});
 
 /* 状態 */
-let key=null,meta=null,people=[],tab='people',st='active',tagF='',q='',gf='',deck=null,undo=null,grp='month',card=null,shown=false,urls=new Map(),pend=null;
-const TABS=[['people','人'],['gifts','GIVE/TAKE'],['recall','思い出す'],['keep','保存']],STS=[['active','いま'],['hold','保留'],['archive','アーカイブ']],KIND={gave:'GIVE',got:'TAKE',met:'会った'},KSUB={gave:'あげた・してあげた',got:'もらった・してもらった',met:''};
+let key=null,meta=null,people=[],tab='people',st='active',tagF='',q='',gf='',deck=null,undo=null,grp='month',onlyPlan=false,card=null,shown=false,urls=new Map(),pend=null;
+const TABS=[['people','人'],['gifts','GIVE/TAKE'],['recall','思い出す'],['keep','保存']],STS=[['active','いま'],['hold','覚えたい'],['archive','定着'],['forget','忘れる']],PLAN={do:['アクション予定','自分がすること','借りた本を返す'],get:['被アクション予定','してもらうこと','貸した傘を返してもらう']},KIND={gave:'GIVE',got:'TAKE',met:'会った'},KSUB={gave:'あげた・してあげた',got:'もらった・してもらった',met:''};
 const T=$('toast');let tt;const toast=(s,ms=2600)=>{(D.open?D:document.body).append(T);T.textContent=s;T.hidden=false;clearTimeout(tt);tt=setTimeout(()=>T.hidden=true,ms)};
 const fail=(e,at)=>{console.error(e);const m=e?.name==='QuotaExceededError'?'ブラウザが使える保存容量の上限に達しました。':'うまくいきませんでした。もう一度試してください。';toast(`${m}（${at||'?'}: ${e?.name||'Error'} ${String(e?.message||'').slice(0,90)}）`,15000);if(!$('lock').hidden)$('lockErr').textContent=T.textContent};
 const touch=()=>{meta.dirty=true;return['meta',meta]};
@@ -181,31 +182,37 @@ const whenSet=d=>{const full=/^\d+-\d+-\d+$/.test(d);whenMode(full?'day':d?'abou
 const whenGet=()=>{const v=D.querySelector('[data-g=when] [aria-pressed=true]').dataset.v;if(v==='day')return $('wDay').value;if(v==='none')return'';const y=$('wY').value.trim();return/^\d{4}$/.test(y)?y+($('wM').value?'-'+$('wM').value:''):''};
 const eventsOf=()=>{const m=new Map();[...people].sort(byDate).forEach(p=>{if(p.place&&(!m.has(p.place)||!m.get(p.place)))m.set(p.place,p.date)});return m};
 
+/* 予定：自分がすること／してもらうこと */
+const plansOf=p=>p.plans||[],todo=p=>plansOf(p).filter(x=>!x.done);
+const planHtml=p=>Object.entries(PLAN).map(([k,[n,sub,ex]])=>`<h3 class="gt">${n}</h3><p class="sub">${sub}</p>${plansOf(p).filter(x=>x.dir===k).sort((a,b)=>!!a.done-!!b.done||a.created-b.created).map(x=>`<div class="plan ${x.done?'done':''}"><button data-a="pdone" data-id="${p.id}" data-v="${x.id}" role="checkbox" aria-checked="${!!x.done}" aria-label="済み"><i></i></button><p class="grow memo">${esc(x.text)}</p><button class="plain" data-a="pedit" data-id="${p.id}" data-v="${x.id}">直す</button></div>`).join('')}<form class="padd" data-dir="${k}"><input aria-label="${n}を足す" maxlength="200" placeholder="${ex}"><button>足す</button></form>`).join('');
+const setPlans=async(p,plans)=>{const x={...p,plans};await replace(x);const y=D.scrollTop;detail(x);D.scrollTop=y};
+
 /* 思い出す：全員を1回ずつ、混ぜて出す */
-const alive=id=>{const p=find(id);return p&&p.status!=='archive'?p:null};
+const inPlay=p=>p.status==='active'||p.status==='hold';
+const alive=id=>{const p=find(id);return p&&inPlay(p)?p:null};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const draw=()=>{if(!deck){deck=shuffle(people.filter(p=>p.status!=='archive').map(p=>p.id));card=null}deck=deck.filter(alive);if(card&&(card=alive(card.id)))return card;shown=false;card=deck.length?find(deck.shift()):null;return card};
+const draw=()=>{if(!deck){deck=shuffle(people.filter(inPlay).map(p=>p.id));card=null}deck=deck.filter(alive);if(card&&(card=alive(card.id)))return card;shown=false;card=deck.length?find(deck.shift()):null;return card};
 
 /* 画面 */
 const tagsOf=()=>[...new Set(people.flatMap(p=>p.tags))].sort((a,b)=>a.localeCompare(b,'ja'));
 const byDate=(a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0);
 const groups=(list,row)=>{let m=null;return list.map(x=>{const n=jm(x.date);const h=n!==m?`<h2 class="mon">${n}</h2>`:'';m=n;return h+row(x)}).join('')};
-const personRow=p=>`<button class="card" data-a="open" data-id="${p.id}">${pic(p.photo,p.name)}<span class="grow"><b>${esc(p.name)}</b><span class="sub clip">${esc([jd(p.date),place(p)].filter(Boolean).join('　'))}</span>${p.tags.length?`<span class="tag clip">${p.tags.map(t=>'#'+esc(t)).join(' ')}</span>`:''}</span></button>`;
-const listHtml=()=>{const w=q.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean),hit=p=>{const s=[p.name,p.place,p.maybe?'たぶん':'',p.memo,...p.tags,p.date,jd(p.date),...p.events.flatMap(e=>[e.text,KIND[e.kind],e.date,jd(e.date)])].join(' ').normalize('NFKC').toLowerCase();return w.every(x=>s.includes(x))};
- const l=people.filter(p=>p.status===st&&(!tagF||p.tags.includes(tagF))&&hit(p)).sort(byDate);
+const personRow=p=>`<button class="card" data-a="open" data-id="${p.id}">${pic(p.photo,p.name)}<span class="grow"><b>${esc(p.name)}</b><span class="sub clip">${esc([jd(p.date),place(p)].filter(Boolean).join('　'))}</span>${p.tags.length?`<span class="tag clip">${p.tags.map(t=>'#'+esc(t)).join(' ')}</span>`:''}${todo(p).length?`<span class="sub clip">${Object.entries(PLAN).map(([k,v])=>[v[0],todo(p).filter(x=>x.dir===k).length]).filter(a=>a[1]).map(a=>a.join(' ')).join('　')}</span>`:''}</span></button>`;
+const listHtml=()=>{const w=q.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean),hit=p=>{const s=[p.name,p.place,p.maybe?'たぶん':'',p.memo,...p.tags,p.date,jd(p.date),...plansOf(p).map(x=>x.text),...p.events.flatMap(e=>[e.text,KIND[e.kind],e.date,jd(e.date)])].join(' ').normalize('NFKC').toLowerCase();return w.every(x=>s.includes(x))};
+ const l=people.filter(p=>p.status===st&&(!onlyPlan||todo(p).length)&&(!tagF||p.tags.includes(tagF))&&hit(p)).sort(byDate);
  if(l.length&&grp==='event'){const m=new Map();l.forEach(p=>{const k=p.place||'';m.has(k)?m.get(k).push(p):m.set(k,[p])});return[...m].sort((a,b)=>!a[0]-!b[0]).map(([k,x])=>`<h2 class="mon">${esc(k||'イベント・場所なし')}</h2>${x.map(personRow).join('')}`).join('')}
- return l.length?groups(l,personRow):`<p class="sub" style="padding:28px 0;text-align:center">${q||tagF?'見つかりませんでした。':st==='hold'?'保留にした人はいません。':st==='archive'?'アーカイブした人はいません。':'いまの人はいません。'}</p>`};
+ return l.length?groups(l,personRow):`<p class="sub" style="padding:28px 0;text-align:center">${q||tagF||onlyPlan?'見つかりませんでした。':st!=='active'?`「${STS.find(x=>x[0]===st)[1]}」の人はいません。`:'いまの人はいません。'}</p>`};
 const gifts=()=>people.flatMap(p=>p.events.filter(e=>e.kind!=='met').map(e=>({...e,p}))).filter(g=>!gf||g.kind===gf).sort(byDate);
 const V={
-people(){if(!people.length)return`<div class="empty">${knot()}<h2>最初のご縁を残す</h2><p>名前と日付だけでも大丈夫です。</p><button class="main" data-a="new">人を残す</button><button class="plain" data-a="sample">見本を入れて試す</button></div>`;
+people(){if(!people.length)return`<div class="empty">${knot()}<h2>最初のご縁を残す</h2><p>名前と日付だけでも大丈夫です。</p><button class="main" data-a="new">人を追加</button><button class="plain" data-a="sample">見本を入れて試す</button></div>`;
  const t=tagsOf();if(tagF&&!t.includes(tagF))tagF='';
- return`<input id="q" type="search" aria-label="探す" placeholder="名前、イベント、時期で探す" value="${esc(q)}"><div class="chips">${STS.map(([k,n])=>`<button data-a="st" data-v="${k}" aria-pressed="${st===k}">${n} ${people.filter(p=>p.status===k).length}</button>`).join('')}</div>${t.length?`<div class="chips">${t.map(x=>`<button data-a="tag" data-v="${esc(x)}" aria-pressed="${tagF===x}">#${esc(x)}</button>`).join('')}</div>`:''}<div class="chips">${[["month","時期ごと"],["event","イベントごと"]].map(([k,n])=>`<button data-a="grp" data-v="${k}" aria-pressed="${grp===k}">${n}</button>`).join("")}</div><div id="list">${listHtml()}</div>`},
+ return`<input id="q" type="search" aria-label="探す" placeholder="名前、イベント、時期で探す" value="${esc(q)}"><div class="chips">${STS.map(([k,n])=>`<button data-a="st" data-v="${k}" aria-pressed="${st===k}">${n} ${people.filter(p=>p.status===k).length}</button>`).join('')}</div>${t.length?`<div class="chips">${t.map(x=>`<button data-a="tag" data-v="${esc(x)}" aria-pressed="${tagF===x}">#${esc(x)}</button>`).join('')}</div>`:''}<div class="chips">${[["month","時期ごと"],["event","イベントごと"]].map(([k,n])=>`<button data-a="grp" data-v="${k}" aria-pressed="${grp===k}">${n}</button>`).join("")}<button data-a="only" aria-pressed="${onlyPlan}">予定あり</button></div>${st==="forget"&&people.some(p=>p.status==="forget")?`<div style="padding-top:12px"><p class="sub">消すまでは残っています。自動では消えません。</p><button class="del" data-a="wipe" style="margin-top:8px">まとめて消す</button></div>`:""}<div id="list">${listHtml()}</div>`},
 gifts(){const l=gifts();return`<div class="chips">${[['','両方'],['gave','GIVE'],['got','TAKE']].map(([k,n])=>`<button data-a="gf" data-v="${k}" aria-pressed="${gf===k}">${n}</button>`).join('')}</div>${l.length?['gave','got'].map(k=>[k,l.filter(g=>g.kind===k)]).filter(([k,x])=>!gf||gf===k).map(([k,x])=>`<h2 class="gt ${k}">${KIND[k]} ${x.length}</h2><p class="sub">${KSUB[k]}</p>${x.map(g=>`<button class="card" data-a="open" data-id="${g.p.id}">${pic(g.photo,g.text)}<span class="grow"><b>${esc(g.text)}</b><span class="sub clip">${esc(g.p.name)}　${jd(g.date)}</span></span></button>`).join('')||'<p class="sub" style="padding:14px 0">まだありません。</p>'}`).join(''):`<div class="empty"><h2>GIVEもTAKEもまだありません</h2><p>人を開いて「できごとを足す」から、あげたこと（GIVE）、もらったこと（TAKE）を写真つきで残せます。ものでなくても大丈夫です。</p></div>`}`},
 recall(){const p=draw(),back=undo&&find(undo.id)?`<button class="plain" data-a="undo">「${esc(find(undo.id).name)}」を元に戻す</button>`:'';
- if(!people.some(x=>x.status!=='archive'))return`<div class="empty">${knot()}<h2>思い出す人はいません</h2><p>「いま」か「保留」の人が、1人ずつ出てきます。</p>${back}</div>`;
+ if(!people.some(inPlay))return`<div class="empty">${knot()}<h2>思い出す人はいません</h2><p>「いま」か「覚えたい」の人が、1人ずつ出てきます。</p>${back}</div>`;
  if(!p)return`<div class="empty">${knot()}<h2>ひととおり見ました</h2><button class="main" data-a="again">もう一度めくる</button>${back}</div>`;
  const ph=p.photo||p.events.find(e=>e.photo)?.photo,ev=[...p.events].sort(byDate).slice(0,5);
- return`<div class="recall"><p class="sub">覚えてますか？　あと${deck.length}人</p><div class="pic">${ph?`<img data-ph="${ph}" alt="">`:knot()}</div><h2>${esc(p.name)}</h2>${shown?`<div class="hint"><p>${esc([jd(p.date),place(p)].filter(Boolean).join('　'))}</p>${p.tags.length?`<p class="tag">${p.tags.map(t=>'#'+esc(t)).join(' ')}</p>`:''}${p.memo?`<p class="memo">${esc(p.memo)}</p>`:''}${ev.map(e=>`<p><span class="kind ${e.kind}">${KIND[e.kind]}</span> ${esc(e.text)}</p>`).join('')}</div>`:'<button data-a="show">ヒント</button>'}<div class="three"><button class="keepit" data-a="set" data-v="archive">覚えてる<small>アーカイブ</small></button><button data-a="set" data-v="hold">まだ迷う<small>保留</small></button><button class="del" data-a="del" data-id="${p.id}">縁を手放す<small>削除</small></button></div><div class="row" style="justify-content:center"><button class="plain" data-a="next">とばす</button>${back}</div></div>`},
+ return`<div class="recall"><p class="sub">覚えてますか？　あと${deck.length}人</p><div class="pic">${ph?`<img data-ph="${ph}" alt="">`:knot()}</div><h2>${esc(p.name)}</h2><div class="three"><button class="keepit" data-a="set" data-v="archive">定着<small>アーカイブ</small></button><button data-a="set" data-v="hold">覚えたい<small>保留</small></button><button class="del" data-a="set" data-v="forget">忘れる<small>削除予定</small></button></div>${shown?`<div class="hint"><p>${esc([jd(p.date),place(p)].filter(Boolean).join('　'))}</p>${p.tags.length?`<p class="tag">${p.tags.map(t=>'#'+esc(t)).join(' ')}</p>`:''}${p.memo?`<p class="memo">${esc(p.memo)}</p>`:''}${ev.map(e=>`<p><span class="kind ${e.kind}">${KIND[e.kind]}</span> ${esc(e.text)}</p>`).join('')}${todo(p).map(x=>`<p><span class="kind">${PLAN[x.dir][0]}</span> ${esc(x.text)}</p>`).join('')}</div>`:'<button data-a="show">ヒント</button>'}<div class="row" style="justify-content:center"><button class="plain" data-a="next">とばす</button>${back}</div></div>`},
 keep(){return`<div class="box"><h2>iCloudに保存</h2><p>全員の記録と写真を、暗号化した1つのファイルにします。開くにはパスコードが必要です。</p><p class="${meta.dirty&&people.length?'err':'sub'}">${meta.saved?'前回　'+new Date(meta.saved).toLocaleString('ja-JP',{dateStyle:'medium',timeStyle:'short'}):'まだ保存していません'}${meta.saved&&meta.dirty?'（そのあと変更あり）':''}</p><button class="main" data-a="backup">iCloudに保存する</button></div>
 <div class="box"><h2>ファイルから戻す</h2><p>いまの記録に合わせます。同じ人は新しいほうを残します。消した人がファイルに入っていれば戻ります。</p><button data-a="restore">ファイルを選ぶ</button></div>
 ${faceBox()}<div class="box"><h2>パスコード</h2><p>変える前に保存したファイルは、前のパスコードで開きます。</p><div class="row"><button data-a="repass">パスコードを変える</button><button data-a="lock">いま閉じる</button></div></div>
@@ -219,10 +226,11 @@ const dialog=(title,html,submit,edit)=>{D.innerHTML=`<div class="head"><h2>${tit
 const find=id=>people.find(p=>p.id===id);
 const detail=p=>dialog(esc(p.name),`${p.photo?`<img class="big" data-ph="${p.photo}" alt="${esc(p.name)}の写真">`:''}<p>${esc([jd(p.date),place(p)].filter(Boolean).join('　'))}</p>${p.tags.length?`<p class="tag">${p.tags.map(t=>'#'+esc(t)).join(' ')}</p>`:''}<p class="memo" style="margin:10px 0 16px">${esc(p.memo)}</p>
 <div class="row" style="margin-bottom:16px"><button class="main" data-a="ev" data-id="${p.id}">できごとを足す</button><button data-a="edit" data-id="${p.id}">編集</button></div>
+${planHtml(p)}
 ${Object.keys(KIND).map(k=>[k,p.events.filter(e=>e.kind===k).sort(byDate)]).filter(a=>a[1].length).map(([k,x])=>`<h3 class="gt ${k}">${KIND[k]}</h3>${x.map(e=>`<div class="ev">${e.photo?`<button data-a="zoom" data-id="${p.id}" data-v="${e.photo}" aria-label="写真を大きく見る" style="padding:0;background:none">${pic(e.photo)}</button>`:''}<div class="grow"><span class="sub">${jd(e.date)}</span><p class="memo">${esc(e.text)}</p></div><button class="plain" data-a="ev" data-id="${p.id}" data-v="${e.id}">直す</button></div>`).join('')}`).join('')}
-<div class="foot row">${STS.filter(s=>s[0]!==p.status).map(([k,n])=>`<button data-a="move" data-id="${p.id}" data-v="${k}">${k==='active'?'「いま」に戻す':n+'する'.replace('する',k==='hold'?'にする':'する')}</button>`).join('')}<button class="del" data-a="del" data-id="${p.id}">縁を手放す</button></div>`);
+<div class="foot row">${STS.filter(x=>x[0]!==p.status).map(([k,n])=>`<button ${k==='forget'?'class="del"':''} data-a="move" data-id="${p.id}" data-v="${k}">${k==='active'?'「いま」に戻す':k==='forget'?'忘れる（削除予定）':n}</button>`).join('')}${p.status==='forget'?`<button class="del" data-a="del" data-id="${p.id}">完全に消す</button>`:''}</div>`,async e=>{const f=e.target,i=f.querySelector('input'),t=i.value.trim();if(!t)return i.focus();await setPlans(find(p.id),[...plansOf(find(p.id)),{id:uid(),dir:f.dataset.dir,text:t,done:false,created:Date.now()}]);toast('足しました')});
 const personForm=p=>{const n=!p;p=p||{id:uid(),name:'',date:today(),place:'',memo:'',tags:[],events:[],status:'active',photo:null,created:Date.now()};const t=tagsOf(),evs=eventsOf();
- dialog(n?'人を残す':'編集',`<form class="form">${photoField(p.photo,'写真を選ぶ')}<label>呼びかた・名前<input id="fName" required maxlength="80" value="${esc(p.name)}" placeholder="わからなければ「青い帽子の人」でも"></label>${whenField(p.date,"出会った日")}<label>イベント・場所<input id="fPlace" maxlength="120" value="${esc(p.place)}" placeholder="春の野外ライブ"></label>${evs.size?`<div class="chips" style="padding-top:0">${[...evs].slice(0,20).map(([x,d])=>`<button type="button" data-a="pickev" data-v="${esc(x)}" data-d="${esc(d)}">${esc(x)}</button>`).join('')}</div>`:''}<label class="check"><input id="fMaybe" type="checkbox" ${p.maybe?'checked':''}>たぶん（はっきり覚えていない）</label><label>タグ（空白で区切る）<input id="fTags" value="${esc(p.tags.join(' '))}" placeholder="ライブ 旅先"></label>${t.length?`<div class="chips" style="padding-top:0">${t.map(x=>`<button type="button" data-a="addtag" data-v="${esc(x)}">#${esc(x)}</button>`).join('')}</div>`:''}<label>メモ<textarea id="fMemo">${esc(p.memo)}</textarea></label><button class="main">残す</button></form>`,async()=>{
+ dialog(n?'人を追加':'編集',`<form class="form">${photoField(p.photo,'写真を選ぶ')}<label>呼びかた・名前<input id="fName" required maxlength="80" value="${esc(p.name)}" placeholder="わからなければ「青い帽子の人」でも"></label>${whenField(p.date,"出会った日")}<label>イベント・場所<input id="fPlace" maxlength="120" value="${esc(p.place)}" placeholder="春の野外ライブ"></label>${evs.size?`<div class="chips" style="padding-top:0">${[...evs].slice(0,20).map(([x,d])=>`<button type="button" data-a="pickev" data-v="${esc(x)}" data-d="${esc(d)}">${esc(x)}</button>`).join('')}</div>`:''}<label class="check"><input id="fMaybe" type="checkbox" ${p.maybe?'checked':''}>たぶん（はっきり覚えていない）</label><label>タグ（空白で区切る）<input id="fTags" value="${esc(p.tags.join(' '))}" placeholder="ライブ 旅先"></label>${t.length?`<div class="chips" style="padding-top:0">${t.map(x=>`<button type="button" data-a="addtag" data-v="${esc(x)}">#${esc(x)}</button>`).join('')}</div>`:''}<label>メモ<textarea id="fMemo">${esc(p.memo)}</textarea></label><button class="main">残す</button></form>`,async()=>{
   const name=$('fName').value.trim();if(!name)return $('fName').focus();
   const[id,puts,dels]=await commitPhoto(),x={...p,name,date:whenGet(),place:$('fPlace').value.trim(),maybe:$('fMaybe').checked,memo:$('fMemo').value.trim(),tags:[...new Set($('fTags').value.split(/[\s,、，#＃]+/).filter(Boolean))],photo:id};
   await savePerson(x,puts,dels);if(n)people.push(x);else people[people.findIndex(o=>o.id===x.id)]=x;if(n){tab='people';st='active';q='';tagF=''}render();detail(x);toast('残しました')},true)};
@@ -233,7 +241,8 @@ const eventForm=(p,e)=>{const n=!e;e=e||{id:uid(),kind:'gave',date:today(),text:
   await replace(x,puts,dels);detail(x);toast('残しました')},true)};
 const replace=async(x,puts,dels)=>{await savePerson(x,puts,dels);people[people.findIndex(o=>o.id===x.id)]=x;if(card?.id===x.id)card=x;render()};
 const move=async(p,v)=>{const x={...p,status:v};await replace(x);return x};
-const askDelete=p=>dialog('縁を手放す',`<div class="form"><p>「${esc(p.name)}」の記録と写真をすべて消します。元に戻せません。</p><button class="del" data-a="delgo" data-id="${p.id}">消す</button><button data-a="close">やめる</button></div>`);
+const erase=async l=>{await write([touch()],l.flatMap(p=>['p:'+p.id,...[p.photo,...p.events.map(e=>e.photo)].filter(Boolean).map(i=>'i:'+i)]));people=people.filter(x=>!l.includes(x))};
+const askDelete=p=>dialog('完全に消す',`<div class="form"><p>「${esc(p.name)}」の記録と写真をすべて消します。元に戻せません。</p>${todo(p).length?`<p class="err">終わっていない予定が${todo(p).length}件あります。</p>`:''}<button class="del" data-a="delgo" data-id="${p.id}">消す</button><button data-a="close">やめる</button></div>`);
 
 /* iCloud（ファイル）への書き出しと復元 */
 let dl=null;try{window.claude?.use?.('downloads').then(x=>dl=x,()=>{})}catch{}
@@ -265,7 +274,7 @@ const repass=()=>dialog('パスコードを変える',`<form class="form"><label
  m.saved=meta.saved;m.dirty=true;await write([...puts,['meta',m]],['face']);const had=face;face=null;key=k;meta=m;D.close();render();toast(had?'パスコードを変えました。顔認証はもう一度入れてください':'パスコードを変えました',4000)},true);
 
 /* 顔認証：パスキー(WebAuthn)のPRFで作った鍵で、記録の鍵を包んでおく。顔の情報はアプリには渡らない */
-const VER='0.3.0',framed=window.top!==window,alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const VER='0.4.0',framed=window.top!==window,alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if(alone)document.documentElement.classList.add('alone');
 let face=null,faceOk=false,half=null;
 const prfAsk=async(cred,salt)=>{const c=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:cred,transports:['internal']}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:salt}}}}});return c?.getClientExtensionResults().prf?.results?.first};
@@ -285,18 +294,23 @@ const faceBox=()=>`<div class="box"><h2>顔認証</h2>${face?'<p>顔認証でも
 /* 見本 */
 const sample=async()=>{const y=new Date(),d=n=>{const x=new Date(y.getFullYear(),y.getMonth(),y.getDate()-n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
  const L=[['喫茶店のマスター',34,'駅裏の喫茶店','ジャズのレコードを集めている。深煎りが得意。',['見本','お店'],[['got',34,'自家焙煎の豆'],['gave',12,'旅先のクッキー']]],['青い帽子の人',210,'川沿いの野外フェス','雨の中で傘を貸してくれた。北海道から来たそう。',['見本','ライブ'],[['met',210,'傘を貸してくれた']]],['となりの席の先輩',400,'職場の送別会','送別会で手紙をくれた。',['見本','仕事'],[['got',400,'万年筆と手紙']]]];
- for(const[name,n,place,memo,tags,ev]of L){const p={id:uid(),name,date:n===400?String(y.getFullYear()-2):d(n),maybe:n===400,place,memo,tags,status:'active',photo:null,created:Date.now(),events:ev.map(([kind,m,text])=>({id:uid(),kind,date:m===400?String(y.getFullYear()-2):d(m),text,photo:null,created:Date.now()}))};await savePerson(p);people.push(p)}render()};
+ for(const[name,n,place,memo,tags,ev]of L){const p={id:uid(),name,date:n===400?String(y.getFullYear()-2):d(n),maybe:n===400,place,memo,tags,status:'active',photo:null,created:Date.now(),events:ev.map(([kind,m,text])=>({id:uid(),kind,date:m===400?String(y.getFullYear()-2):d(m),text,photo:null,created:Date.now()})),plans:n===34?[{id:uid(),dir:'do',text:'借りたレコードを返す',done:false,created:Date.now()}]:n===210?[{id:uid(),dir:'do',text:'傘を返す',done:false,created:Date.now()}]:[{id:uid(),dir:'get',text:'貸した本を返してもらう',done:false,created:Date.now()}]};await savePerson(p);people.push(p)}render()};
 
 /* 操作 */
 const A={tab:b=>{tab=b.dataset.v;if(tab==='recall'&&!card)deck=null;undo=null;render();scrollTo(0,0)},st:b=>{st=b.dataset.v;render()},tag:b=>{tagF=tagF===b.dataset.v?'':b.dataset.v;render()},gf:b=>{gf=b.dataset.v;render()},
 new:()=>personForm(),sample,open:b=>detail(find(b.dataset.id)),edit:b=>personForm(find(b.dataset.id)),
 ev:b=>{const p=find(b.dataset.id);eventForm(p,p.events.find(e=>e.id===b.dataset.v))},
+pdone:b=>{const p=find(b.dataset.id);return setPlans(p,plansOf(p).map(x=>x.id===b.dataset.v?{...x,done:!x.done}:x))},
+pedit:b=>{const p=find(b.dataset.id),x=plansOf(p).find(o=>o.id===b.dataset.v);dialog(PLAN[x.dir][0],`<form class="form"><label>内容<textarea id="pText" maxlength="200" required>${esc(x.text)}</textarea></label><button class="main">残す</button><button type="button" class="del" data-a="pdel" data-id="${p.id}" data-v="${x.id}">この予定を消す</button></form>`,async()=>{const t=$('pText').value.trim();if(t)await setPlans(p,plansOf(p).map(o=>o.id===x.id?{...o,text:t}:o))},true)},
+pdel:b=>{const p=find(b.dataset.id);return setPlans(p,plansOf(p).filter(x=>x.id!==b.dataset.v))},
+only:()=>{onlyPlan=!onlyPlan;render()},wipe:()=>{const l=people.filter(p=>p.status==='forget'),n=l.reduce((a,p)=>a+todo(p).length,0);dialog('まとめて消す',`<div class="form"><p>「忘れる」の${l.length}人の記録と写真をすべて消します。元に戻せません。</p>${n?`<p class="err">終わっていない予定が${n}件あります。</p>`:''}<button class="del" data-a="wipego">${l.length}人を消す</button><button data-a="close">やめる</button></div>`)},
+wipego:async()=>{const l=people.filter(p=>p.status==='forget');await erase(l);D.close();render();toast('消しました')},
 evdel:async b=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='もう一度押すと消えます';return}const p=find(b.dataset.id),e=p.events.find(o=>o.id===b.dataset.v),x={...p,events:p.events.filter(o=>o!==e)};await replace(x,[],e.photo?['i:'+e.photo]:[]);detail(x)},
 zoom:async b=>{dialog('写真',`<img class="big" style="max-height:70dvh" data-ph="${b.dataset.v}" alt=""><button data-a="open" data-id="${b.dataset.id}">戻る</button>`)},
 move:async b=>{const x=await move(find(b.dataset.id),b.dataset.v);detail(x);toast('移しました')},
-set:async b=>{const c=card;undo={id:c.id,st:c.status};card=null;await move(c,b.dataset.v);toast(b.dataset.v==='hold'?'保留にしました':'アーカイブしました')},undo:async()=>{const u=undo,p=find(u.id);undo=null;if(card)deck.unshift(card.id);deck=deck.filter(x=>x!==u.id);await move(p,u.st);card=find(u.id);shown=false;render()},again:()=>{deck=null;card=null;undo=null;render()},
+set:async b=>{const c=card;undo={id:c.id,st:c.status};card=null;await move(c,b.dataset.v);toast(`「${STS.find(x=>x[0]===b.dataset.v)[1]}」に入れました`)},undo:async()=>{const u=undo,p=find(u.id);undo=null;if(card)deck.unshift(card.id);deck=deck.filter(x=>x!==u.id);await move(p,u.st);card=find(u.id);shown=false;render()},again:()=>{deck=null;card=null;undo=null;render()},
 show:()=>{shown=true;render()},next:()=>{card=null;undo=null;render()},
-del:b=>askDelete(find(b.dataset.id)),delgo:async b=>{const p=find(b.dataset.id);await write([touch()],['p:'+p.id,...[p.photo,...p.events.map(e=>e.photo)].filter(Boolean).map(i=>'i:'+i)]);people=people.filter(x=>x!==p);D.close();render();toast('手放しました')},
+del:b=>askDelete(find(b.dataset.id)),delgo:async b=>{const p=find(b.dataset.id);await erase([p]);D.close();render();toast('消しました')},
 close:()=>D.close(),pick:()=>$('photoIn').click(),nopic:b=>{pend.blob=null;pend.gone=true;D.querySelector('.photo .ph').textContent='なし';b.hidden=true},
 when:b=>whenMode(b.dataset.v),pickev:b=>{$('fPlace').value=b.dataset.v;if(b.dataset.d)whenSet(b.dataset.d)},grp:b=>{grp=b.dataset.v;render()},eye:()=>{const f=$('pass1'),v=f.type==='password'?'text':'password';f.type=$('pass2').type=v;$('eye').textContent=v==='text'?'パスコードを隠す':'パスコードを表示'},
 kind:b=>D.querySelectorAll('[data-g=kind] button').forEach(x=>x.setAttribute('aria-pressed',x===b)),
@@ -306,7 +320,7 @@ let busy=false;
 const run=async(f,at)=>{if(busy)return;busy=true;try{await f()}catch(e){fail(e,at)}finally{busy=false}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){if(b.dataset.a==='pick'||b.dataset.a==='restore')A[b.dataset.a](b);else run(()=>A[b.dataset.a](b),b.dataset.a)}});
 $('addBtn').onclick=()=>personForm();
-D.addEventListener('submit',e=>{e.preventDefault();if(onSubmit){const f=onSubmit;run(f,'form')}});
+D.addEventListener('submit',e=>{e.preventDefault();if(onSubmit){const f=onSubmit;run(()=>f(e),'form')}});
 D.addEventListener('close',()=>{document.body.append(T);D.innerHTML='';onSubmit=null;editing=false;pend=null;outBlob=null});
 D.addEventListener('change',e=>{if(e.target.id!=='photoIn'||!e.target.files[0])return;const f=e.target.files[0];run(async()=>{try{const b=await shrink(f);if(!pend)return;pend.blob=b;const im=new Image();im.alt='';im.src=URL.createObjectURL(b);D.querySelector('.photo .ph').replaceChildren(im);D.querySelector('[data-a=nopic]').hidden=false}catch(x){console.error(x);toast('この写真は読み込めませんでした')}})});
 $('view').addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('list').innerHTML=listHtml();hydrate($('list'))}});
